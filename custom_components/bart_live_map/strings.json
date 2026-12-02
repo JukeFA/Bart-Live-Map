@@ -1,0 +1,12 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "BART Live Map is already configured."
+    },
+    "step": {
+      "user": {
+        "description": "Set up live BART train estimates and service alerts."
+      }
+    }
+  }
+}

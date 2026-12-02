@@ -1,0 +1,11 @@
+{
+  "domain": "bart_live_map",
+  "name": "BART Live Map",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/JukeFA/Bart-Live-Map",
+  "iot_class": "cloud_polling",
+  "requirements": ["gtfs-realtime-bindings==1.0.0"],
+  "version": "0.1.0"
+}
