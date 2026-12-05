@@ -3,7 +3,7 @@
   "name": "BART Live Map",
   "codeowners": [],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": ["http"],
   "documentation": "https://github.com/JukeFA/Bart-Live-Map",
   "iot_class": "cloud_polling",
   "requirements": ["gtfs-realtime-bindings==1.0.0"],
