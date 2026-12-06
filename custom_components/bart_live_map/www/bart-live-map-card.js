@@ -100,21 +100,25 @@ class BartLiveMapCard extends HTMLElement {
 
   _trainRoute(train) {
     const family = String(train.line ?? "").split("-", 1)[0];
+    const [fromId, toId] = train.between_station_ids ?? [];
     const route = this._mapRoutes?.routes[family];
     if (!Array.isArray(route?.path) || route.path.length < 2) {
       return null;
     }
 
-    const [fromId, toId] = train.between_station_ids ?? [];
     const from = route.stations[fromId]?.progress;
     const to = route.stations[toId]?.progress;
     if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
     const segmentProgress = train.segment_progress ?? 1;
     return {
-      key: family,
+      key: this._segmentKey(family, fromId, toId),
       points: route.path,
       progress: from + (to - from) * segmentProgress,
     };
+  }
+
+  _segmentKey(family, fromId, toId) {
+    return `${family}|${fromId}|${toId}`;
   }
 
   _positionOnPath(points, progress) {
@@ -192,7 +196,14 @@ class BartLiveMapCard extends HTMLElement {
       const [x, y] = this._positionOnPath(mapRoute.path, stationProgress);
       return {
         point: `${x.toFixed(1)},${y.toFixed(1)}`,
-        route: { key: family, points: mapRoute.path },
+        route: {
+          key: this._segmentKey(
+            family,
+            train.between_station_ids?.[0],
+            train.between_station_ids?.[1],
+          ),
+          points: mapRoute.path,
+        },
         progress: stationProgress,
       };
     }
@@ -365,7 +376,7 @@ class BartLiveMapCard extends HTMLElement {
         `${train.line} Line`,
         `Destination: ${train.destination || "Unknown"}`,
         `Between: ${train.between?.filter(Boolean).join(" and ") || "station estimates unavailable"}`,
-        `Estimated position, not GPS · Trip ${train.id}`,
+        `Trip ${train.id}`,
       ];
       const nextStop = train.next_stop || train.between?.[1];
       if (nextStop) {

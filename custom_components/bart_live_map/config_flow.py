@@ -55,14 +55,11 @@ class BartLiveMapConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry):
-        return BartLiveMapOptionsFlow(config_entry)
+        return BartLiveMapOptionsFlow()
 
 
 class BartLiveMapOptionsFlow(config_entries.OptionsFlow):
     """Allow configuring the optional BART API key after setup."""
-
-    def __init__(self, config_entry):
-        self.config_entry = config_entry
 
     async def async_step_init(self, user_input=None):
         errors = {}
