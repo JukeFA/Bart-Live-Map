@@ -10,6 +10,14 @@ const LATITUDE_SCALE = Math.cos((MAP_BOUNDS.minLat + MAP_BOUNDS.maxLat) / 2 * Ma
 const BART_MAP_SIZE = 1275;
 
 class BartLiveMapCard extends HTMLElement {
+  static getConfigElement() {
+    return document.createElement("bart-live-map-card-editor");
+  }
+
+  static getStubConfig() {
+    return { entity: "sensor.bart_live_map_live_trains" };
+  }
+
   setConfig(config) {
     this._config = {
       entity: "sensor.bart_live_map_live_trains",
@@ -234,6 +242,31 @@ class BartLiveMapCard extends HTMLElement {
     status.classList.toggle("stale", isStale || Boolean(this._mapRoutesError));
     content.append(status);
 
+    const carCountStatus = document.createElement("div");
+    const countStatus = data.car_count_status ?? { state: "not_configured" };
+    carCountStatus.className = "status car-count-status";
+    if (countStatus.state === "not_configured") {
+      carCountStatus.textContent = "Car counts disabled · API key not configured";
+    } else if (countStatus.state === "error") {
+      carCountStatus.classList.add("stale");
+      carCountStatus.textContent = `Car counts unavailable · ${countStatus.error || "ETD request failed"}`;
+    } else if (countStatus.total === 0) {
+      carCountStatus.textContent = "Car counts available · no estimated trains to match";
+    } else if (countStatus.matched === 0) {
+      carCountStatus.textContent = "Car counts available · no unambiguous train matches";
+    } else {
+      carCountStatus.textContent = `Car counts matched for ${countStatus.matched} of ${countStatus.total} estimated trains`;
+    }
+    content.append(carCountStatus);
+
+    const note = document.createElement("p");
+    note.className = "disclaimer";
+    note.textContent = this._mapRoutesError
+      ? "Train locations are estimates from live stop predictions, not GPS. Install the BART map route data file to align markers to tracks."
+      : "Train locations are estimates from live stop predictions, not GPS. Markers follow BART's map track paths; some trips may not match BART's published schedule.";
+    content.append(note);
+    this._renderFavoriteArrivals(data, content);
+
     const map = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     const mapHeight = this._config.mapImage ? VIEW_WIDTH : VIEW_HEIGHT;
     map.setAttribute("viewBox", `0 0 ${VIEW_WIDTH} ${mapHeight}`);
@@ -328,12 +361,26 @@ class BartLiveMapCard extends HTMLElement {
       );
       label.textContent = train.line[0];
       group.append(label);
-      const tooltipText = [
+      const tooltipLines = [
         `${train.line} Line`,
         `Destination: ${train.destination || "Unknown"}`,
         `Between: ${train.between?.filter(Boolean).join(" and ") || "station estimates unavailable"}`,
-        `Estimated position · Trip ${train.id}`,
-      ].join("\n");
+        `Estimated position, not GPS · Trip ${train.id}`,
+      ];
+      const nextStop = train.next_stop || train.between?.[1];
+      if (nextStop) {
+        const etaMinutes = train.next_stop_eta_minutes;
+        const etaLabel = Number.isFinite(etaMinutes) && etaMinutes >= 0
+          ? etaMinutes < 1
+            ? "less than 1 min"
+            : `about ${Math.ceil(etaMinutes)} min`
+          : "unavailable";
+        tooltipLines.push(`Next stop: ${nextStop} · ETA ${etaLabel}`);
+      }
+      if (Number.isInteger(train.car_count) && train.car_count > 0) {
+        tooltipLines.push(`${train.car_count}-car train`);
+      }
+      const tooltipText = tooltipLines.join("\n");
       group.setAttribute("aria-label", tooltipText.replaceAll("\n", ". "));
       const showTooltip = (event) => {
         const bounds = mapFrame.getBoundingClientRect();
@@ -356,12 +403,6 @@ class BartLiveMapCard extends HTMLElement {
     mapFrame.append(tooltip);
     content.append(mapFrame);
 
-    const note = document.createElement("p");
-    note.className = "disclaimer";
-    note.textContent = this._mapRoutesError
-      ? "Train locations are estimates from live stop predictions, not GPS. Install the BART map route data file to align markers to tracks."
-      : "Train locations are estimates from live stop predictions, not GPS. Markers follow BART's map track paths; some trips may not match BART's published schedule.";
-    content.append(note);
     const attribution = document.createElement("a");
     attribution.href = "https://www.bart.gov/schedules/developers/maps";
     attribution.target = "_blank";
@@ -400,6 +441,54 @@ class BartLiveMapCard extends HTMLElement {
     this.replaceChildren(this._style(), card);
   }
 
+  _renderFavoriteArrivals(data, content) {
+    const stationId = this._config.favorite_station;
+    if (!stationId) return;
+
+    const station = data.stations.find((item) => item.id === stationId);
+    const section = document.createElement("section");
+    section.className = "arrivals";
+    const heading = document.createElement("h2");
+    heading.textContent = `Upcoming trains at ${station?.name || stationId}`;
+    section.append(heading);
+
+    const arrivals = (data.trains ?? [])
+      .flatMap((train) =>
+        (train.upcoming_stops ?? [])
+          .filter((stop) => stop.station_id === stationId)
+          .map((stop) => ({ train, etaMinutes: stop.eta_minutes })),
+      )
+      .filter(({ etaMinutes }) => Number.isFinite(etaMinutes) && etaMinutes >= 0)
+      .sort((first, second) => first.etaMinutes - second.etaMinutes)
+      .slice(0, 5);
+
+    if (arrivals.length === 0) {
+      const empty = document.createElement("p");
+      empty.textContent = "No upcoming realtime arrival predictions for this station.";
+      section.append(empty);
+    } else {
+      for (const { train, etaMinutes } of arrivals) {
+        const row = document.createElement("div");
+        row.className = "arrival";
+        const route = document.createElement("span");
+        route.className = "arrival-route";
+        const carCount =
+          Number.isInteger(train.car_count) && train.car_count > 0
+            ? ` · ${train.car_count}-car train`
+            : "";
+        route.textContent = `${train.line} Line to ${train.destination || "Unknown"}${carCount}`;
+        const eta = document.createElement("span");
+        eta.className = "arrival-eta";
+        eta.textContent =
+          etaMinutes < 1 ? "Arriving now" : `About ${Math.ceil(etaMinutes)} min`;
+        row.append(route, eta);
+        section.append(row);
+      }
+    }
+
+    content.append(section);
+  }
+
   _formatTime(value) {
     if (!value) return "unknown";
     const date = new Date(value);
@@ -412,10 +501,16 @@ class BartLiveMapCard extends HTMLElement {
       .content { padding: 16px; }
       .heading { font-size: 1.2rem; font-weight: 500; }
       .status, .disclaimer { color: var(--secondary-text-color); font-size: 0.9rem; }
+      .disclaimer { margin: 8px 0; padding: 8px 10px; border-left: 3px solid var(--primary-color); background: var(--secondary-background-color); }
       .status.stale { color: var(--error-color); font-weight: 500; }
       .attribution { color: var(--secondary-text-color); font-size: 0.8rem; }
       .map { display: block; width: 100%; max-height: 75vh; margin: 8px 0; }
       .map-frame { position: relative; }
+      .arrivals { margin: 12px 0; padding: 8px 0; border-top: 1px solid var(--divider-color); }
+      .arrivals h2 { margin: 4px 0 8px; font-size: 1rem; font-weight: 500; }
+      .arrival { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--divider-color); }
+      .arrival-route { min-width: 0; overflow-wrap: anywhere; }
+      .arrival-eta { flex: 0 0 auto; font-weight: 500; }
       .track { fill: none; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; opacity: 0.8; }
       .station { fill: var(--card-background-color); stroke: var(--primary-text-color); stroke-width: 1.5; }
       .train circle { stroke: white; stroke-width: 2; }
@@ -429,7 +524,112 @@ class BartLiveMapCard extends HTMLElement {
   }
 }
 
+class BartLiveMapCardEditor extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render();
+  }
+
+  setConfig(config) {
+    this._config = {
+      entity: "sensor.bart_live_map_live_trains",
+      ...config,
+    };
+    this._render();
+  }
+
+  _render() {
+    if (!this._hass || !this._config) return;
+
+    const stations =
+      this._hass.states[this._config.entity]?.attributes?.stations ?? [];
+    const entityPicker = document.createElement("ha-entity-picker");
+    entityPicker.hass = this._hass;
+    entityPicker.value = this._config.entity;
+    entityPicker.label = "BART Live Map sensor";
+    entityPicker.includeDomains = ["sensor"];
+    entityPicker.addEventListener("value-changed", (event) => {
+      if (!event.detail.value || event.detail.value === this._config.entity) return;
+      this._config = {
+        ...this._config,
+        entity: event.detail.value,
+        favorite_station: "",
+      };
+      this._emitConfigChanged();
+      this._render();
+    });
+
+    const select = document.createElement("select");
+    select.id = "favorite-station";
+    const emptyOption = document.createElement("option");
+    emptyOption.value = "";
+    emptyOption.textContent = stations.length
+      ? "No favorite station"
+      : "Waiting for station data";
+    select.append(emptyOption);
+
+    const favoriteStation = this._config.favorite_station ?? "";
+    if (
+      favoriteStation &&
+      !stations.some((station) => station.id === favoriteStation)
+    ) {
+      const missingOption = document.createElement("option");
+      missingOption.value = favoriteStation;
+      missingOption.textContent = `Selected station (${favoriteStation})`;
+      select.append(missingOption);
+    }
+    for (const station of [...stations].sort((first, second) =>
+      first.name.localeCompare(second.name),
+    )) {
+      const option = document.createElement("option");
+      option.value = station.id;
+      option.textContent = station.name;
+      select.append(option);
+    }
+    select.value = favoriteStation;
+    select.disabled = stations.length === 0;
+    select.addEventListener("change", () => {
+      this._config = {
+        ...this._config,
+        favorite_station: select.value,
+      };
+      this._emitConfigChanged();
+    });
+
+    const label = document.createElement("label");
+    label.htmlFor = select.id;
+    label.textContent = "Favorite BART station";
+    const help = document.createElement("p");
+    help.textContent = "Show up to five realtime-predicted arrivals for this station.";
+    const style = document.createElement("style");
+    style.textContent = `
+      :host { display: block; padding: 12px; }
+      ha-entity-picker { display: block; width: 100%; margin-bottom: 16px; }
+      label { display: block; margin-bottom: 6px; font-weight: 500; }
+      select { width: 100%; min-height: 40px; padding: 8px; color: var(--primary-text-color); background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 4px; }
+      p { color: var(--secondary-text-color); font-size: 0.9rem; }
+    `;
+    this.shadowRoot.replaceChildren(style, entityPicker, label, select, help);
+  }
+
+  _emitConfigChanged() {
+    this.dispatchEvent(
+      new CustomEvent("config-changed", {
+        bubbles: true,
+        composed: true,
+        detail: { config: this._config },
+      }),
+    );
+  }
+}
+
 customElements.define("bart-live-map-card", BartLiveMapCard);
+customElements.define("bart-live-map-card-editor", BartLiveMapCardEditor);
 
 window.customCards = window.customCards || [];
 window.customCards.push({

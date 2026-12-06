@@ -293,12 +293,37 @@ def _interpolate_track(
     return points[-1]
 
 
+def _upcoming_stop_predictions(
+    updates: list,
+    static: dict,
+    now: float,
+) -> list[dict]:
+    predictions = {}
+    for update in updates:
+        arrival_time = _event_time(update, "arrival")
+        if arrival_time is None or arrival_time <= now:
+            continue
+        station_id = static["stop_to_station"].get(update.stop_id, update.stop_id)
+        eta_minutes = (arrival_time - now) / 60
+        prediction = {
+            "station_id": station_id,
+            "station": static["station_names"].get(station_id, station_id),
+            "eta_minutes": eta_minutes,
+        }
+        current = predictions.get(station_id)
+        if current is None or eta_minutes < current["eta_minutes"]:
+            predictions[station_id] = prediction
+    return sorted(
+        predictions.values(), key=lambda prediction: prediction["eta_minutes"]
+    )
+
+
 def _estimate_position(
     trip: dict,
     updates: list,
     static: dict,
     now: float,
-) -> tuple[float, float, str, str, float] | None:
+) -> tuple[float, float, str, str, float, float] | None:
     static_sequence_by_stop = {
         stop["stop_id"]: stop["sequence"] for stop in trip["stops"]
     }
@@ -397,6 +422,7 @@ def _estimate_position(
             next_station_id,
             next_station_id,
             1.0,
+            next_time,
         )
 
     fraction = (now - previous_time) / (next_time - previous_time)
@@ -415,7 +441,14 @@ def _estimate_position(
         segment = [previous_coordinate, next_coordinate]
 
     latitude, longitude = _interpolate_track(segment, fraction)
-    return latitude, longitude, previous_station_id, next_station_id, fraction
+    return (
+        latitude,
+        longitude,
+        previous_station_id,
+        next_station_id,
+        fraction,
+        next_time,
+    )
 
 
 def _translated_text(translations) -> str:
@@ -454,8 +487,10 @@ def build_snapshot(
             previous_station_id,
             next_station_id,
             segment_progress,
+            next_time,
         ) = estimate
         route = static["routes"].get(trip["route_id"], {})
+        eta_minutes = max(0.0, (next_time - now) / 60)
         trains_by_id[trip_update.trip.trip_id] = {
             "id": trip_update.trip.trip_id,
             "route_id": trip["route_id"],
@@ -470,6 +505,16 @@ def build_snapshot(
             ],
             "between_station_ids": [previous_station_id, next_station_id],
             "segment_progress": segment_progress,
+            "next_stop": static["station_names"].get(next_station_id, next_station_id),
+            "next_stop_eta_minutes": eta_minutes,
+            "upcoming_stops": _upcoming_stop_predictions(
+                trip_update.stop_time_update, static, now
+            ),
+            "_next_station_id": next_station_id,
+            "_destination_station_id": (
+                trip["stops"][-1]["station_id"] if trip["stops"] else ""
+            ),
+            "_eta_minutes": eta_minutes,
             "estimated_position": True,
         }
 

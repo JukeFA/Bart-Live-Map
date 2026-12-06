@@ -3,9 +3,38 @@
     "abort": {
       "already_configured": "BART Live Map is already configured."
     },
+    "error": {
+      "cannot_connect": "Could not reach BART to validate the key. Check your connection and try again.",
+      "invalid_api_key": "BART rejected this API key."
+    },
     "step": {
       "user": {
-        "description": "Set up live BART train estimates and service alerts."
+        "title": "BART Live Map",
+        "description": "Set up live BART train estimates and service alerts. A BART API key is optional and enables train car counts.",
+        "data": {
+          "api_key": "BART API key"
+        },
+        "data_description": {
+          "api_key": "Optional. Enter a key from the BART developer API to show train car counts."
+        }
+      }
+    }
+  },
+  "options": {
+    "error": {
+      "cannot_connect": "Could not reach BART to validate the key. Check your connection and try again.",
+      "invalid_api_key": "BART rejected this API key."
+    },
+    "step": {
+      "init": {
+        "title": "BART Live Map API key",
+        "description": "A BART API key is optional and enables train car counts.",
+        "data": {
+          "api_key": "BART API key"
+        },
+        "data_description": {
+          "api_key": "Leave blank to disable car-count lookups."
+        }
       }
     }
   }

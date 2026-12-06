@@ -124,6 +124,12 @@ class BuildSnapshotTests(unittest.TestCase):
         self.assertAlmostEqual(train["lat"], 37.85, places=3)
         self.assertAlmostEqual(train["lon"], -122.28, places=3)
         self.assertAlmostEqual(train["segment_progress"], 0.5)
+        self.assertEqual(train["next_stop"], "Berkeley Station")
+        self.assertAlmostEqual(train["next_stop_eta_minutes"], 100 / 60)
+        self.assertEqual(len(train["upcoming_stops"]), 1)
+        self.assertEqual(train["upcoming_stops"][0]["station_id"], "berkeley")
+        self.assertEqual(train["upcoming_stops"][0]["station"], "Berkeley Station")
+        self.assertAlmostEqual(train["upcoming_stops"][0]["eta_minutes"], 100 / 60)
         self.assertTrue(train["estimated_position"])
 
     def test_skips_trip_ids_missing_from_static_schedule(self):
