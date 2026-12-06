@@ -373,10 +373,7 @@ class BartLiveMapCard extends HTMLElement {
       label.textContent = train.line[0];
       group.append(label);
       const tooltipLines = [
-        `${train.line} Line`,
-        `Destination: ${train.destination || "Unknown"}`,
         `Between: ${train.between?.filter(Boolean).join(" and ") || "station estimates unavailable"}`,
-        `Trip ${train.id}`,
       ];
       const nextStop = train.next_stop || train.between?.[1];
       if (nextStop) {
@@ -388,6 +385,8 @@ class BartLiveMapCard extends HTMLElement {
           : "unavailable";
         tooltipLines.push(`Next stop: ${nextStop} · ETA ${etaLabel}`);
       }
+      tooltipLines.push(`Destination: ${train.destination || "Unknown"}`);
+      tooltipLines.push(`Trip ${train.id}`);
       if (Number.isInteger(train.car_count) && train.car_count > 0) {
         tooltipLines.push(`${train.car_count}-car train`);
       }
