@@ -1,9 +1,11 @@
 import importlib.util
 import io
 import json
+import math
 import unittest
 import zipfile
 from datetime import UTC, datetime
+from itertools import pairwise
 from pathlib import Path
 
 from google.transit import gtfs_realtime_pb2
@@ -172,6 +174,43 @@ class BuildSnapshotTests(unittest.TestCase):
 
 
 class MapRouteGeometryTests(unittest.TestCase):
+    def test_orange_ashby_and_macarthur_progress_matches_map_stations(self):
+        route = _MAP_ROUTES["routes"]["Orange"]
+        points = route["path"]
+        anchors = {"ASHB": (375, 257), "MCAR": (388, 298)}
+        lengths = [
+            math.dist(first, second) for first, second in pairwise(points)
+        ]
+        total_length = sum(lengths)
+
+        for station_id in ("ASHB", "MCAR"):
+            progress = route["stations"][station_id]["progress"]
+            remaining = progress * total_length
+            for index, length in enumerate(lengths):
+                if remaining <= length:
+                    fraction = remaining / length if length else 0
+                    position = [
+                        points[index][axis]
+                        + (points[index + 1][axis] - points[index][axis]) * fraction
+                        for axis in (0, 1)
+                    ]
+                    break
+                remaining -= length
+            else:
+                position = points[-1]
+
+            self.assertLessEqual(
+                math.dist(position, anchors[station_id]),
+                10,
+                f"{station_id} progress should land near its map station marker",
+            )
+
+    def test_oakland_airport_connector_path_matches_map_stations(self):
+        path = _MAP_ROUTES["routes"]["Grey"]["path"]
+
+        self.assertLessEqual(math.dist(path[0], (430, 513)), 5)
+        self.assertLessEqual(math.dist(path[-1], (452, 490)), 5)
+
     def test_each_line_has_ordered_station_progress_on_a_map_path(self):
         for route in _MAP_ROUTES["routes"].values():
             path = route["path"]
