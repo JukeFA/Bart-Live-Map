@@ -7,5 +7,5 @@
   "documentation": "https://github.com/JukeFA/Bart-Live-Map",
   "iot_class": "cloud_polling",
   "requirements": ["gtfs-realtime-bindings==1.0.0"],
-  "version": "0.1.1"
+  "version": "0.1.2"
 }
