@@ -7,7 +7,7 @@ This project adds a Home Assistant integration and Lovelace card for a live BART
 1. Copy `custom_components/bart_live_map` into your Home Assistant `config/custom_components/` directory, or install this repository through HACS as a custom integration repository.
 2. Restart Home Assistant, then add **BART Live Map** under **Settings → Devices & services → Add integration**.
    A BART API key is optional; enter one during setup or later through the integration's **Configure** option to enable train car counts. Get a key from the [BART API portal](https://api.bart.gov/).
-3. Add the card JavaScript as a dashboard resource at `/bart_live_map/bart-live-map-card.js?v=0.1.2` with resource type **JavaScript module**. The version query ensures Home Assistant browsers fetch updated card code; the integration serves the card and its map assets directly, so no files need to be copied to `config/www/`.
+3. Add the card JavaScript as a dashboard resource at `/bart_live_map/bart-live-map-card.js` with resource type **JavaScript module**. The integration serves the card and its map assets directly without long-lived cache headers, so updates do not require changing the resource URL or copying files to `config/www/`.
 4. Add a **Manual** dashboard card with:
 
    ```yaml

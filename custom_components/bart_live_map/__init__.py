@@ -17,7 +17,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 StaticPathConfig(
                     f"/{DOMAIN}",
                     str(Path(__file__).parent / "www"),
-                    cache_headers=True,
+                    cache_headers=False,
                 )
             ]
         )

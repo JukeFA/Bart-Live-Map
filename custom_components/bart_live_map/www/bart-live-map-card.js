@@ -22,7 +22,7 @@ class BartLiveMapCard extends HTMLElement {
     this._config = {
       entity: "sensor.bart_live_map_live_trains",
       mapImage: "/bart_live_map/bart_app_map.jpg",
-      mapRoutes: "/bart_live_map/bart_map_routes.json?v=0.1.2",
+      mapRoutes: "/bart_live_map/bart_map_routes.json",
       ...config,
     };
     if (!this._config.entity) {
